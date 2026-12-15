@@ -277,7 +277,9 @@ final class LauncherTests: XCTestCase {
         try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
         let store = AppStore(searchPaths: [directory])
         func openCount() throws -> Int {
-            let prefix = directory.resolvingSymlinksInPath().path + "/"
+            let physical = try XCTUnwrap(realpath(directory.path, nil))
+            defer { free(physical) }
+            let prefix = String(cString: physical) + "/"
             return try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").filter { name in
                 guard let fd = Int32(name) else { return false }
                 var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))

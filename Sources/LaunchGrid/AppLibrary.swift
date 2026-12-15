@@ -33,6 +33,14 @@ final class AppStore: ObservableObject {
     @Published private(set) var apps: [AppItem] = []
     private var fallback: [String: DispatchSourceFileSystemObject] = [:]
     private var stream: FSEventStreamRef?
+    // FSEvents reports physical paths (e.g. /private/var), whereas
+    // Foundation may shorten the same path to /var even after resolving links.
+    private static func physicalPath(_ url: URL) -> String {
+        guard let path = realpath(url.path, nil) else { return url.standardizedFileURL.path }
+        defer { free(path) }
+        return String(cString: path)
+    }
+    private var eventRoots: [String] = []
     private var watchedRoots: [String] = []
     private var retry: DispatchWorkItem?
     private final class Owner {
@@ -93,6 +101,10 @@ final class AppStore: ObservableObject {
             watchDirectly(directories)
             return
         }
+        eventRoots = searchPaths.map { url in
+            if FileManager.default.fileExists(atPath: url.path) { return Self.physicalPath(url) }
+            return Self.physicalPath(url.deletingLastPathComponent()) + "/" + url.lastPathComponent
+        }
         let roots = Self.roots(for: searchPaths)
         guard stream == nil || roots != watchedRoots else { return }
         stopWatching()
@@ -113,8 +125,7 @@ final class AppStore: ObservableObject {
                 let rescan = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged)
                 for i in 0..<count {
                     let path = String(cString: items[i])
-                    if flags[i] & rescan != 0 || store.searchPaths.contains(where: {
-                        let root = $0.resolvingSymlinksInPath().standardizedFileURL.path
+                    if flags[i] & rescan != 0 || store.eventRoots.contains(where: { root in
                         return path == root || path.hasPrefix(root + "/") || root.hasPrefix(path + "/")
                     }) {
                         store.scheduleReload()
