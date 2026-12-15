@@ -1,6 +1,6 @@
 # 打包、验收与发布
 
-[文档目录](README.md) · [开发与调试](development.md) · [0.4.2 更新说明](releases/0.4.2.md)
+[文档目录](README.md) · [开发与调试](development.md) · [0.4.3 更新说明](releases/0.4.3.md)
 
 本文件是维护流程，不表示当前版本已经通过测试、公证或发布。**先用 `PUBLISH=0` 产出并验收，再上传已验收的同一批文件。**
 
@@ -8,7 +8,7 @@
 
 所有变更通过 feature branch → PR → GitHub merge。发布前完成 diff 自审、必要实机验收和 CI，分支按主线更新；不要直接向 main push。合并后使用干净 checkout，并确认 `git status --short` 没有遗漏的改动或需纳入源码的未跟踪文件。
 
-更新 [Info.plist](../Resources/Info.plist) 的 `CFBundleShortVersionString` / `CFBundleVersion`，以及 `doc/releases/<版本>.md`。App bundle ID 为 `app.caciniep.launchgrid`，发行最低系统为 macOS 26.0。正式版本号使用数字段，如 `0.4.2`，tag 为 `v0.4.2`，DMG 为 `LaunchGrid-0.4.2.dmg`。
+更新 [Info.plist](../Resources/Info.plist) 的 `CFBundleShortVersionString` / `CFBundleVersion`，以及 `doc/releases/<版本>.md`。App bundle ID 为 `app.caciniep.launchgrid`，发行最低系统为 macOS 26.0。正式版本号使用数字段，如 `0.4.3`，tag 为 `v0.4.3`，DMG 为 `LaunchGrid-0.4.3.dmg`。
 
 ```bash
 swift test

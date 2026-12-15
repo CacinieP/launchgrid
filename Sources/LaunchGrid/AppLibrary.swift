@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Darwin
+import CoreServices
 
 struct AppItem: Identifiable, Equatable {
     let url: URL
@@ -30,7 +31,22 @@ final class AppIconCache {
 /// File-system events are debounced; no polling or application launches are required.
 final class AppStore: ObservableObject {
     @Published private(set) var apps: [AppItem] = []
-    private var sources: [DispatchSourceFileSystemObject] = []
+    private var fallback: [String: DispatchSourceFileSystemObject] = [:]
+    private var stream: FSEventStreamRef?
+    // FSEvents reports physical paths (e.g. /private/var), whereas
+    // Foundation may shorten the same path to /var even after resolving links.
+    private static func physicalPath(_ url: URL) -> String {
+        guard let path = realpath(url.path, nil) else { return url.standardizedFileURL.path }
+        defer { free(path) }
+        return String(cString: path)
+    }
+    private var eventRoots: [String] = []
+    private var watchedRoots: [String] = []
+    private var retry: DispatchWorkItem?
+    private final class Owner {
+        weak var store: AppStore?
+        init(_ store: AppStore) { self.store = store }
+    }
     private var pendingReload: DispatchWorkItem?
     private var workspaceObserver: NSObjectProtocol?
     private let searchPaths: [URL]
@@ -57,25 +73,111 @@ final class AppStore: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
     }
 
+    // A descriptor per subdirectory can exhaust the GUI process limit before
+    // AppKit has opened its fonts. FSEvents covers descendants in one stream.
+    static func roots(for paths: [URL]) -> [String] {
+        Array(Set(paths.map { url in
+            let root = url.resolvingSymlinksInPath().standardizedFileURL
+            return FileManager.default.fileExists(atPath: root.path)
+                ? root.path : root.deletingLastPathComponent().path
+        })).sorted()
+    }
+
+    private func stopWatching() {
+        retry?.cancel()
+        retry = nil
+        if let stream {
+            FSEventStreamStop(stream)
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+            self.stream = nil
+        }
+    }
+
     private func watch(_ directories: [URL]) {
-        sources.forEach { $0.cancel() }
-        sources.removeAll()
-        for url in directories {
-            let descriptor = open(url.path, O_EVTONLY)
-            guard descriptor >= 0 else { continue }
-            let source = DispatchSource.makeFileSystemObjectSource(
-                fileDescriptor: descriptor, eventMask: [.write, .rename, .delete, .attrib, .extend, .link, .revoke], queue: .main
-            )
+        // Small trees need no event daemon and can be watched synchronously.
+        if directories.count <= 16 {
+            stopWatching()
+            watchDirectly(directories)
+            return
+        }
+        eventRoots = searchPaths.map { url in
+            if FileManager.default.fileExists(atPath: url.path) { return Self.physicalPath(url) }
+            return Self.physicalPath(url.deletingLastPathComponent()) + "/" + url.lastPathComponent
+        }
+        let roots = Self.roots(for: searchPaths)
+        guard stream == nil || roots != watchedRoots else { return }
+        stopWatching()
+        watchedRoots = roots
+        guard !roots.isEmpty else { return }
+        let owner = Owner(self)
+        var context = FSEventStreamContext(version: 0,
+            info: Unmanaged.passUnretained(owner).toOpaque(),
+            retain: { ptr in
+                _ = Unmanaged<Owner>.fromOpaque(ptr!).retain()
+                return ptr
+            }, release: { ptr in Unmanaged<Owner>.fromOpaque(ptr!).release() },
+            copyDescription: nil)
+        let created = withExtendedLifetime(owner) {
+            FSEventStreamCreate(nil, { _, info, count, paths, flags, _ in
+                guard let info, let store = Unmanaged<Owner>.fromOpaque(info).takeUnretainedValue().store else { return }
+                let items = paths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
+                let rescan = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged)
+                for i in 0..<count {
+                    let path = String(cString: items[i])
+                    if flags[i] & rescan != 0 || store.eventRoots.contains(where: { root in
+                        return path == root || path.hasPrefix(root + "/") || root.hasPrefix(path + "/")
+                    }) {
+                        store.scheduleReload()
+                        return
+                    }
+                }
+            }, &context, roots as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
+            0.4, FSEventStreamCreateFlags(kFSEventStreamCreateFlagWatchRoot | kFSEventStreamCreateFlagFileEvents))
+        }
+        if let created {
+            FSEventStreamSetDispatchQueue(created, .main)
+            if FSEventStreamStart(created) {
+                fallback.values.forEach { $0.cancel() }
+                fallback.removeAll()
+                stream = created
+                return
+            }
+            FSEventStreamInvalidate(created)
+            FSEventStreamRelease(created)
+        }
+        // Keep shallow installation events working if FSEvents is denied.
+        watchDirectly(directories)
+        // Retry with a fresh scan if the system event service is unavailable.
+        let work = DispatchWorkItem { [weak self] in self?.reload() }
+        retry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: work)
+    }
+
+    private func watchDirectly(_ directories: [URL]) {
+        let ordered: [String] = directories.map { $0.path }.sorted { (lhs: String, rhs: String) in
+            lhs.count == rhs.count ? lhs < rhs : lhs.count < rhs.count
+        }
+        let selected = Set(ordered.prefix(16))
+        for path in Set(fallback.keys).subtracting(selected) {
+            fallback.removeValue(forKey: path)?.cancel()
+        }
+        for path in selected where fallback[path] == nil {
+            let fd = open(path, O_EVTONLY | O_CLOEXEC)
+            guard fd >= 0 else { continue }
+            let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd,
+                eventMask: [.write, .rename, .delete, .revoke], queue: .main)
             source.setEventHandler { [weak self] in self?.scheduleReload() }
-            source.setCancelHandler { close(descriptor) }
+            source.setCancelHandler { close(fd) }
+            fallback[path] = source
             source.resume()
-            sources.append(source)
         }
     }
 
     deinit {
         pendingReload?.cancel()
-        sources.forEach { $0.cancel() }
+        stopWatching()
+        fallback.values.forEach { $0.cancel() }
         if let workspaceObserver { NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver) }
     }
 }

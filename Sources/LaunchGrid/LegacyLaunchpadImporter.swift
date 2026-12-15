@@ -139,7 +139,8 @@ enum LegacyLaunchpadImporter {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         var failure: LauncherLayoutError?
         while task.isRunning {
-            let size = (try? outputURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            var metadata = stat()
+            let size = fstat(output.fileDescriptor, &metadata) == 0 ? metadata.st_size : 0
             if size > maximumOutputBytes { failure = .legacyImportTooLarge; break }
             if ProcessInfo.processInfo.systemUptime >= deadline { failure = .legacyImportTimedOut; break }
             usleep(20_000)
@@ -153,7 +154,8 @@ enum LegacyLaunchpadImporter {
         }
         task.waitUntilExit()
         guard task.terminationStatus == 0 else { throw LauncherLayoutError.invalidLegacyDatabase }
-        let size = try outputURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        // URL resource values can cache the size observed before the child wrote.
+        let size = try output.seekToEnd()
         guard size <= maximumOutputBytes else { throw LauncherLayoutError.legacyImportTooLarge }
         return try Data(contentsOf: outputURL)
     }

@@ -268,7 +268,43 @@ final class LauncherTests: XCTestCase {
         XCTAssertThrowsError(try LegacyLaunchpadImporter.makeLayout(rows: [row, row], apps: [alpha]))
     }
 
+    func testLargeApplicationTreeKeepsDescriptorUseBounded() throws {
+        for index in 0..<320 {
+            let dir = directory.appendingPathComponent("Vendor/Lib/Module-\(index)")
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        let app = directory.appendingPathComponent("Vendor/Lib/Module-319/示例.app")
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        let store = AppStore(searchPaths: [directory])
+        func openCount() throws -> Int {
+            let physical = try XCTUnwrap(realpath(directory.path, nil))
+            defer { free(physical) }
+            let prefix = String(cString: physical) + "/"
+            return try FileManager.default.contentsOfDirectory(atPath: "/dev/fd").filter { name in
+                guard let fd = Int32(name) else { return false }
+                var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+                return fcntl(fd, F_GETPATH, &path) == 0 && String(cString: path).hasPrefix(prefix)
+            }.count
+        }
+        let before = try openCount()
+        for _ in 0..<3 { store.reload() }
+        XCTAssertTrue(store.apps.contains { $0.name == "示例" })
+        XCTAssertLessThan(try openCount() - before, 32)
+        XCTAssertEqual(AppStore.roots(for: [directory, directory]).count, 1)
+    }
+
     func testDirectoryWatcherDiscoversInstallAndUninstallAutomatically() throws {
+        try checkDirectoryEvents()
+    }
+
+    func testRecursiveWatcherDiscoversNestedChanges() throws {
+        for i in 0..<24 {
+            try FileManager.default.createDirectory(at: directory.appendingPathComponent("Lib-\(i)"), withIntermediateDirectories: true)
+        }
+        try checkDirectoryEvents()
+    }
+
+    private func checkDirectoryEvents() throws {
         let vendor = directory.appendingPathComponent("Vendor", isDirectory: true)
         try FileManager.default.createDirectory(at: vendor, withIntermediateDirectories: true)
         let store = AppStore(searchPaths: [directory])

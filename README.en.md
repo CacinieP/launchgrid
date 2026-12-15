@@ -2,7 +2,7 @@
 
 Launch Mac apps from a familiar icon grid, organize folders, and inspect an app's resource use and network connections. Fullscreen and resizable window modes share the same tools.
 
-[Download the latest release](https://github.com/CacinieP/launchgrid/releases/latest) · [中文](README.md) · [0.4.2 release notes](doc/releases/0.4.2.md) · [Feedback](https://github.com/CacinieP/launchgrid/issues/new/choose)
+[Download the latest release](https://github.com/CacinieP/launchgrid/releases/latest) · [中文](README.md) · [0.4.3 release notes](doc/releases/0.4.3.md) · [Feedback](https://github.com/CacinieP/launchgrid/issues/new/choose)
 
 <img src="doc/screenshots/apps.png" width="820" alt="LaunchGrid application grid"/>
 

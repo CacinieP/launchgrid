@@ -2,7 +2,7 @@
 
 用熟悉的图标启动 Mac 应用，快速查看它的运行与联网状态。支持全屏网格和可缩放窗口，也能整理文件夹、按拼音搜索。
 
-[下载最新版](https://github.com/CacinieP/launchgrid/releases/latest) · [English](README.en.md) · [0.4.2 更新说明](doc/releases/0.4.2.md) · [使用反馈](https://github.com/CacinieP/launchgrid/issues/new/choose)
+[下载最新版](https://github.com/CacinieP/launchgrid/releases/latest) · [English](README.en.md) · [0.4.3 更新说明](doc/releases/0.4.3.md) · [使用反馈](https://github.com/CacinieP/launchgrid/issues/new/choose)
 
 [![CI](https://github.com/CacinieP/launchgrid/actions/workflows/ci.yml/badge.svg)](https://github.com/CacinieP/launchgrid/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/CacinieP/launchgrid)](https://github.com/CacinieP/launchgrid/releases/latest)

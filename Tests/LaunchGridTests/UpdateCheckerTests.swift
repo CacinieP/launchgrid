@@ -32,9 +32,9 @@ final class UpdateCheckerTests: XCTestCase {
         try UpdateChecker.verifyDeveloperIdentity(at: destination)
         XCTAssertThrowsError(try UpdateChecker.install(dmg: URL(fileURLWithPath: dmg), destination: destination, version: "999.0.0"))
         XCTAssertEqual(try Data(contentsOf: executable), before)
-        try UpdateChecker.install(dmg: URL(fileURLWithPath: dmg), destination: destination, version: "0.4.2")
+        try UpdateChecker.install(dmg: URL(fileURLWithPath: dmg), destination: destination, version: "0.4.3")
         XCTAssertEqual(try Data(contentsOf: executable), before)
-        XCTAssertEqual(Bundle(url: destination)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, "0.4.2")
+        XCTAssertEqual(Bundle(url: destination)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, "0.4.3")
         XCTAssertTrue(fm.fileExists(atPath: destination.appendingPathComponent("Contents/Resources/LICENSE").path))
     }
 
