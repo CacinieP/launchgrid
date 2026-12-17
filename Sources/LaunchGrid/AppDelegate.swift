@@ -4,6 +4,7 @@ import Combine
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    var onReady: (() -> Void)?
     private var statusItem: NSStatusItem!
     private var panel: OverlayPanel?
     private var windowPanel: WindowPanel?
@@ -47,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowMenuItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        defer { onReady?() }
         installMainMenu()
         DebugLog.log("didFinishLaunching pid=\(ProcessInfo.processInfo.processIdentifier)")
         appStore.reload()
@@ -123,8 +125,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !isSurfaceVisible { showSurface(mode: lastMode, presentation: presentation) }
+        reopenSurface()
         return false
+    }
+
+    func reopenSurface() {
+        if let window = windowPanel, window.isMiniaturized || window.isVisible {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.show()
+        } else if let panel, panel.isVisible {
+            panel.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            showSurface(mode: lastMode, presentation: presentation)
+        }
     }
 
     // MARK: - Status item
@@ -505,6 +519,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func launch(_ app: AppItem) {
+        // LaunchGrid itself may be in the grid, including an older installed copy.
+        if let id = Bundle.main.bundleIdentifier, Bundle(url: app.url)?.bundleIdentifier == id {
+            reopenSurface()
+            return
+        }
         resetInspection()
         panel?.hide()
         windowPanel?.hide()

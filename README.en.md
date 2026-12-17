@@ -2,7 +2,7 @@
 
 Launch Mac apps from a familiar icon grid, organize folders, and inspect an app's resource use and network connections. Fullscreen and resizable window modes share the same tools.
 
-[Download the latest release](https://github.com/CacinieP/launchgrid/releases/latest) · [中文](README.md) · [0.4.3 release notes](doc/releases/0.4.3.md) · [Feedback](https://github.com/CacinieP/launchgrid/issues/new/choose)
+[Download the latest release](https://github.com/CacinieP/launchgrid/releases/latest) · [中文](README.md) · [0.4.4 release notes](doc/releases/0.4.4.md) · [Feedback](https://github.com/CacinieP/launchgrid/issues/new/choose)
 
 <img src="doc/screenshots/apps.png" width="820" alt="LaunchGrid application grid"/>
 
@@ -11,6 +11,7 @@ Launch Mac apps from a familiar icon grid, organize folders, and inspect an app'
 - **macOS 26 or later**, Apple Silicon or Intel.
 - Download a DMG from [GitHub Releases](https://github.com/CacinieP/launchgrid/releases/latest), drag LaunchGrid into **Applications**, and open it. Official distributions use Developer ID signing and Apple notarization; check the release page for the available version and assets.
 - LaunchGrid stays in the menu bar and has no Dock icon. Its menu provides panel shortcuts, Settings, and Quit.
+- Quit all copies of 0.4.3 or earlier before upgrading. From 0.4.4 on, opening another copy under the same user brings back the running launcher.
 
 ## First use
 

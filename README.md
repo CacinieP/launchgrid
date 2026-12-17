@@ -2,7 +2,7 @@
 
 用熟悉的图标启动 Mac 应用，快速查看它的运行与联网状态。支持全屏网格和可缩放窗口，也能整理文件夹、按拼音搜索。
 
-[下载最新版](https://github.com/CacinieP/launchgrid/releases/latest) · [English](README.en.md) · [0.4.3 更新说明](doc/releases/0.4.3.md) · [使用反馈](https://github.com/CacinieP/launchgrid/issues/new/choose)
+[下载最新版](https://github.com/CacinieP/launchgrid/releases/latest) · [English](README.en.md) · [0.4.4 更新说明](doc/releases/0.4.4.md) · [使用反馈](https://github.com/CacinieP/launchgrid/issues/new/choose)
 
 [![CI](https://github.com/CacinieP/launchgrid/actions/workflows/ci.yml/badge.svg)](https://github.com/CacinieP/launchgrid/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/CacinieP/launchgrid)](https://github.com/CacinieP/launchgrid/releases/latest)
@@ -15,6 +15,7 @@
 - **macOS 26 或更新版本**，支持 Apple Silicon 和 Intel。
 - 从 [GitHub Releases](https://github.com/CacinieP/launchgrid/releases/latest) 下载 DMG，拖入 **Applications（应用程序）** 后打开。正式发行包使用 Developer ID 签名与 Apple 公证；具体版本和资产以发行页为准。
 - LaunchGrid 常驻菜单栏，没有 Dock 图标。菜单栏图标提供面板入口、设置和退出操作。
+- 从 0.4.3 或更早版本升级时，请先退出所有旧副本。0.4.4 起，同一用户再次打开其他新版副本会唤回已有面板。
 
 ## 第一次使用
 
