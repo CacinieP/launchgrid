@@ -25,16 +25,21 @@ final class UpdateCheckerTests: XCTestCase {
         try fm.createDirectory(at: temporary, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: temporary) }
         let destination = temporary.appendingPathComponent("LaunchGrid.app")
-        try fm.copyItem(at: URL(fileURLWithPath: source), to: destination)
+        let candidate = URL(fileURLWithPath: source)
+        let expectedVersion = try XCTUnwrap(Bundle(url: candidate)?
+            .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+        let previous = environment["LAUNCHGRID_UPDATE_TEST_PREVIOUS_APP"] ?? source
+        try fm.copyItem(at: URL(fileURLWithPath: previous), to: destination)
         let executable = destination.appendingPathComponent("Contents/MacOS/LaunchGrid")
         let before = try Data(contentsOf: executable)
         XCTAssertThrowsError(try UpdateChecker.verifyDeveloperIdentity(at: destination, expectedTeamID: "0000000000"))
         try UpdateChecker.verifyDeveloperIdentity(at: destination)
         XCTAssertThrowsError(try UpdateChecker.install(dmg: URL(fileURLWithPath: dmg), destination: destination, version: "999.0.0"))
         XCTAssertEqual(try Data(contentsOf: executable), before)
-        try UpdateChecker.install(dmg: URL(fileURLWithPath: dmg), destination: destination, version: "0.4.3")
-        XCTAssertEqual(try Data(contentsOf: executable), before)
-        XCTAssertEqual(Bundle(url: destination)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, "0.4.3")
+        try UpdateChecker.install(dmg: URL(fileURLWithPath: dmg), destination: destination, version: "v" + expectedVersion)
+        let expected = try Data(contentsOf: candidate.appendingPathComponent("Contents/MacOS/LaunchGrid"))
+        XCTAssertEqual(try Data(contentsOf: executable), expected)
+        XCTAssertEqual(Bundle(url: destination)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, expectedVersion)
         XCTAssertTrue(fm.fileExists(atPath: destination.appendingPathComponent("Contents/Resources/LICENSE").path))
     }
 

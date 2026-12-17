@@ -4,6 +4,8 @@
 
 LaunchGrid 是一个进程内的原生 macOS 菜单栏 App：SwiftUI 负责内容，AppKit 管理状态栏、全屏 NSPanel、标准 NSWindow 与系统交互。没有独立后台 daemon、远端账户服务或第三方 package 依赖。
 
+启动时，LaunchGrid 先订阅唤回通知，再尝试独占当前用户的 `Application Support/LaunchGrid/instance.lock`。各副本共享同一数据目录。只有持锁进程会创建 AppDelegate、菜单和快捷键。其余进程发出不含参数的本地跨进程通知后退出。正常退出或崩溃时，系统关闭文件描述符并释放锁。锁文件保留，避免删除和重建时出现两个互相独立的锁。
+
 ## 模块关系
 
 ```mermaid
